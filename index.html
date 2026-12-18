@@ -51,6 +51,24 @@ input{max-width:100%;width:180px;background:#edf2f2}
 #gameResults{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;align-content:start;scrollbar-gutter:stable;padding-right:10px;scrollbar-width:thin;scrollbar-color:#526b79 #d7d9d4;overscroll-behavior-y:contain}
 #gameResults:focus-visible{outline:2px solid #526b79;outline-offset:-2px}
 @media(max-width:760px){#rules{height:clamp(480px,75vh,680px);grid-template-rows:auto minmax(0,1fr)}#rules .paper{padding:16px}#searchGames{margin:12px 0 6px}}
+
+/* Shared viewport: original participants area (480px) plus its controls. */
+main{--tab-height:532px}
+#participants,#rules,main>.blank{height:var(--tab-height);min-height:0;max-height:var(--tab-height)}
+#participants{display:flex;flex-direction:column;overflow:hidden}
+#participants>.arena{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
+#board,#log{min-height:0;overflow:auto;scrollbar-width:thin}
+#board{display:flex;flex-direction:column}
+#board>.caption{flex-shrink:0}
+#players{min-height:0;max-height:none;overflow:auto}
+#participants>footer{flex:0 0 auto;max-height:42%;overflow:auto}
+#participants>#invitation,#participants>#notice{flex:0 0 auto;max-height:65px;overflow:auto;margin:4px 0;color:#ffda99;text-align:center}
+#rules{grid-template-rows:minmax(0,1fr)}
+@media(max-width:760px){
+ main{--tab-height:clamp(480px,75vh,532px)}
+ #participants>.arena{grid-template-rows:minmax(90px,35%) minmax(0,1fr)}
+ #rules{grid-template-rows:auto minmax(0,1fr)}
+}
 </style>
 <main>
 <nav aria-label="Разделы"><button aria-pressed="true">Участники</button><button>Правила</button><button>Эффекты</button><button>Статистика</button></nav>
@@ -64,8 +82,8 @@ input{max-width:100%;width:180px;background:#edf2f2}
 <footer><section hidden id="account"><img id="avatar" hidden alt="" width="32" height="32" style="border-radius:50%"><span id="who"></span> <button id="login">Войти через Discord</button><button hidden id="logout" class="quiet">Выйти</button></section>
 <section id="join"><form id="enter"><input id="nick" type="hidden"><button id="submitJoin">Записаться</button></form></section>
 <section hidden id="turn"><p id="status"></p><div id="pick"><div class="row"><a href="https://hepega.com/" target="_blank" rel="noopener">↗ Колесо Hepega</a></div><p>После розыгрыша запиши выпавшую игру.</p><form id="record"><input id="game" required maxlength="100" placeholder="Название игры" aria-label="Название выпавшей игры"><button>Записать игру</button></form></div><div hidden id="finish"><button id="win">Прошёл</button> <button class="quiet" id="drop">Дропнул</button></div></section>
-</footer></div>
-<div id="rules" class="arena" hidden><section class="paper" id="rulesMenu"><button aria-current="page">Поиск игр</button></section><section class="paper"><h2>Поиск игр</h2><form id="searchGames"><input id="gameQuery" type="search" minlength="2" maxlength="100" required placeholder="Поиск по названию" aria-label="Название игры"><button type="button" id="clearGameQuery" aria-label="Очистить поиск">×</button></form><p id="searchStatus" role="status">Введите название игры.</p><div id="gameResults" tabindex="0" role="region" aria-label="Результаты поиска игр"></div><p><small>Источник: <a style="background:none;padding:0" href="https://howlongtobeat.com/" target="_blank" rel="noopener">HowLongToBeat</a></small></p></section></div><div class="blank" hidden></div><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></main>
+</footer><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></div>
+<div id="rules" class="arena" hidden><section class="paper" id="rulesMenu"><button aria-current="page">Поиск игр</button></section><section class="paper"><h2>Поиск игр</h2><form id="searchGames"><input id="gameQuery" type="search" minlength="2" maxlength="100" required placeholder="Поиск по названию" aria-label="Название игры"><button type="button" id="clearGameQuery" aria-label="Очистить поиск">×</button></form><p id="searchStatus" role="status">Введите название игры.</p><div id="gameResults" tabindex="0" role="region" aria-label="Результаты поиска игр"></div><p><small>Источник: <a style="background:none;padding:0" href="https://howlongtobeat.com/" target="_blank" rel="noopener">HowLongToBeat</a></small></p></section></div><div class="blank" hidden></div></main>
 <script>
 if (location.protocol === 'file:') {
   const panel = document.getElementById('join');
