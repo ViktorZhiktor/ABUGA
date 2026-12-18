@@ -98,7 +98,7 @@ async function runSearch(q,version){
  const timeout=setTimeout(()=>controller.abort(),30000);
  el('searchStatus').textContent='Ищем игры…';el('gameResults').replaceChildren();
  try{
- const res=await fetch(cloud.url+'/functions/v1/hltb',{method:'POST',headers:{'Content-Type':'application/json',apikey:cloud.key},body:JSON.stringify({q}),signal:controller.signal});
+ const res=await fetch(cloud.url+'/functions/v1/clever-endpoint',{method:'POST',headers:{'Content-Type':'application/json',apikey:cloud.key},body:JSON.stringify({q}),signal:controller.signal});
  const data=await res.json();if(version!==searchVersion)return;if(!res.ok)throw Error(data.error||data.message||'Ошибка поиска');
  if(!Array.isArray(data.games))throw Error('Некорректный ответ сервера');
  el('searchStatus').textContent=data.games.length?'Найдено: '+data.games.length:'Игры не найдены.';
