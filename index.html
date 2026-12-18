@@ -54,7 +54,7 @@ input{max-width:100%;width:180px;background:#edf2f2}
 <section id="join"><form id="enter"><input id="nick" type="hidden"><button id="submitJoin">Записаться</button></form></section>
 <section hidden id="turn"><p id="status"></p><div id="pick"><div class="row"><a href="https://hepega.com/" target="_blank" rel="noopener">↗ Колесо Hepega</a></div><p>После розыгрыша запиши выпавшую игру.</p><form id="record"><input id="game" required maxlength="100" placeholder="Название игры" aria-label="Название выпавшей игры"><button>Записать игру</button></form></div><div hidden id="finish"><button id="win">Прошёл</button> <button class="quiet" id="drop">Дропнул</button></div></section>
 </footer></div>
-<div class="blank" hidden></div><p role="status" id="notice"></p></main>
+<div class="blank" hidden></div><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></main>
 <script>
 if (location.protocol === 'file:') {
   const panel = document.getElementById('join');
@@ -78,7 +78,7 @@ tabs.forEach((tab,index)=>{
 });
 let me, selected, busy=false;
 const cloud={url:'https://ylbkcjpcnfztrdfftgbu.supabase.co',key:'sb_publishable_RE-GEyy0g6xJ_IH-4kt7lw_shNJxSSQ'};
-let client, user, discordName, profileReady=false, profileVersion=0;
+let client, user, discordName, profileReady=false, profileVersion=0, allowed=false;
 function displayName(u){return u?.user_metadata?.global_name || u?.identities?.find(i=>i.provider==='discord')?.identity_data?.global_name || null;}
 async function syncDiscordProfile(session,version){
   const u=session.user;
@@ -104,6 +104,9 @@ async function syncDiscordProfile(session,version){
     if(error)throw error;
   }
   if(version!==profileVersion)return;
+  const permitted=await rpc("can_join_event",{});
+  if(version!==profileVersion)return;
+  allowed=permitted===true;
   profileReady=true;
   await refresh();
 }
@@ -121,7 +124,8 @@ async function refresh(){
 }
 function render(list){
   me=list.find(p=>cloud ? p.mine : p.id===initial?.id);
-  el('join').hidden=!!me || (cloud && (!user || !profileReady));el('turn').hidden=!me;
+  el('join').hidden=!!me || (cloud && (!user || !profileReady || !allowed));el('turn').hidden=!me;
+  el('invitation').hidden=!(cloud && user && profileReady && !allowed && !me);
 
   if(me){
     const done=false;
@@ -160,7 +164,7 @@ async function act(payload){
     try{
       if(!user)throw Error('Войди через Discord');
       let result;
-      if(payload.action==='join'){if(!profileReady||!discordName)throw Error('Ник Discord ещё не загружен');const m=user.user_metadata||{};result=await client.from('players').insert({id:user.id,username:discordName,avatar_url:m.avatar_url||m.picture||null});}
+      if(payload.action==='join'){if(!allowed)throw Error('Вы не приглашены к участию в ивенте.');if(!profileReady||!discordName)throw Error('Ник Discord ещё не загружен');const m=user.user_metadata||{};result=await client.from('players').insert({id:user.id,username:discordName,avatar_url:m.avatar_url||m.picture||null});}
       else if(payload.action==='game'){result=await client.from('players').update({current_game:payload.game.trim(),status:'Играет'}).eq('id',user.id).is('current_game',null);}
       else {result=await client.from('players').update({current_game:null,status:payload.action==='win'?'Прошёл':'Дропнул'}).eq('id',user.id).eq('current_game',payload.game);}
       if(result.error)throw result.error;
@@ -199,7 +203,7 @@ async function setupDiscord(){
     const previous=user?.id;
     user=session?.user;
     const needsProfile=!!user && (previous!==user.id || !profileReady || event==='SIGNED_IN');
-    if(needsProfile || !user){profileReady=false;discordName=null;profileVersion++;}
+    if(needsProfile || !user){profileReady=false;allowed=false;discordName=null;profileVersion++;}
     const version=profileVersion;
     el('account').hidden=false;
     el('who').textContent=user ? (discordName || 'Загрузка ника…') : '';
