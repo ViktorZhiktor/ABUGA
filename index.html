@@ -78,7 +78,35 @@ tabs.forEach((tab,index)=>{
 });
 let me, selected, busy=false;
 const cloud={url:'https://ylbkcjpcnfztrdfftgbu.supabase.co',key:'sb_publishable_RE-GEyy0g6xJ_IH-4kt7lw_shNJxSSQ'};
-let client, user;
+let client, user, discordName, profileReady=false, profileVersion=0;
+function displayName(u){return u?.user_metadata?.global_name || u?.identities?.find(i=>i.provider==='discord')?.identity_data?.global_name || null;}
+async function syncDiscordProfile(session,version){
+  const u=session.user;
+  let name=displayName(u);
+  if(session.provider_token){
+    const response=await fetch('https://discord.com/api/v10/users/@me',{headers:{Authorization:'Bearer '+session.provider_token}});
+    if(!response.ok)throw Error('Не удалось получить ник Discord. Выйди и войди снова.');
+    const profile=await response.json();
+    name=profile.global_name || profile.username;
+  }
+  if(version!==profileVersion)return;
+  if(!name){
+    const {data,error}=await client.from('players').select('username').eq('id',u.id).maybeSingle();
+    if(error)throw error;
+    name=data?.username;
+  }
+  if(version!==profileVersion)return;
+  if(!name)throw Error('Чтобы получить ник Discord, выйди и войди снова.');
+  discordName=name;
+  el('who').textContent=name;
+  if(session.provider_token || displayName(u)){
+    const {error}=await client.from('players').update({username:name}).eq('id',u.id);
+    if(error)throw error;
+  }
+  if(version!==profileVersion)return;
+  profileReady=true;
+  await refresh();
+}
 const initial=/*INITIAL*/null;
 function showError(e){el('notice').textContent=e.message}
 const endpoint=()=>'/api';
@@ -93,7 +121,7 @@ async function refresh(){
 }
 function render(list){
   me=list.find(p=>cloud ? p.mine : p.id===initial?.id);
-  el('join').hidden=!!me || (cloud && !user);el('turn').hidden=!me;
+  el('join').hidden=!!me || (cloud && (!user || !profileReady));el('turn').hidden=!me;
 
   if(me){
     const done=false;
@@ -132,7 +160,7 @@ async function act(payload){
     try{
       if(!user)throw Error('Войди через Discord');
       let result;
-      if(payload.action==='join'){const m=user.user_metadata||{};result=await client.from('players').insert({id:user.id,username:(m.full_name||m.name||m.preferred_username||'Игрок Discord').slice(0,32),avatar_url:m.avatar_url||m.picture||null});}
+      if(payload.action==='join'){if(!profileReady||!discordName)throw Error('Ник Discord ещё не загружен');const m=user.user_metadata||{};result=await client.from('players').insert({id:user.id,username:discordName,avatar_url:m.avatar_url||m.picture||null});}
       else if(payload.action==='game'){result=await client.from('players').update({current_game:payload.game.trim(),status:'Играет'}).eq('id',user.id).is('current_game',null);}
       else {result=await client.from('players').update({current_game:null,status:payload.action==='win'?'Прошёл':'Дропнул'}).eq('id',user.id).eq('current_game',payload.game);}
       if(result.error)throw result.error;
@@ -168,14 +196,18 @@ async function setupDiscord(){
     if(error)showError(error);
   };
   client.auth.onAuthStateChange((event,session)=>{
+    const previous=user?.id;
     user=session?.user;
+    const needsProfile=!!user && (previous!==user.id || !profileReady || event==='SIGNED_IN');
+    if(needsProfile || !user){profileReady=false;discordName=null;profileVersion++;}
+    const version=profileVersion;
     el('account').hidden=false;
-    el('who').textContent=user ? (user.user_metadata.full_name || user.user_metadata.name || 'Игрок Discord') : '';
+    el('who').textContent=user ? (discordName || 'Загрузка ника…') : '';
     el('login').hidden=!!user; const avatar=el('avatar'); const src=user?.user_metadata?.avatar_url||user?.user_metadata?.picture; avatar.hidden=!src; if(src)avatar.src=src;else avatar.removeAttribute('src');el('logout').hidden=!user;
     el('join').hidden=true;
     if(user){
-      if(!el('nick').value)el('nick').value=el('who').textContent.slice(0,32);
-      setTimeout(update,0);
+      if(needsProfile)setTimeout(()=>syncDiscordProfile(session,version).catch(showError),0);
+      else setTimeout(update,0);
     }else{
       me=null;el('nick').value='';
       el('turn').hidden=true;setTimeout(update,0);
