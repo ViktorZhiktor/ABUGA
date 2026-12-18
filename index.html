@@ -74,7 +74,7 @@ main{--tab-height:532px}
 #chooseGame{margin:12px 0}#chooseGame form{position:relative;display:flex;flex-wrap:nowrap}#pickQuery{width:100%;border:1px solid #899394;padding-right:42px}#pickQuery::-webkit-search-cancel-button{display:none}#pickClear{position:absolute;right:4px;background:transparent;color:#31546a;padding:4px 10px}#pickResults{max-height:180px;overflow:auto;scrollbar-width:thin} .pickRow{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border-bottom:1px solid #899394;padding:7px;color:inherit}.pickRow img{width:40px;height:48px;object-fit:cover}.gameDetail{display:flex;gap:15px;align-items:flex-start;margin:12px 0}.gameDetail img{width:96px;height:120px;object-fit:cover}.gameDetail div{flex:1;min-width:0}.gameDetail a{background:none;padding:0;color:#31546a;font-size:13px}#activeGame .row{justify-content:flex-start}#log .gamebox{padding:18px 0}#log{scrollbar-gutter:stable}#pickPreview .row{justify-content:flex-start}
 /* Ледяная арена */
 :root{--ice:#90e8ff;--line:#87ceff38;--muted:#a9cce6}
-body{background-image:linear-gradient(#04163830,#03162c66),url('./winter.jpg');color:#effaff}
+body{color:#effaff}
 main{
  isolation:isolate;--rim:clamp(7px,1.55vw,19px);
  background:#041831;outline:0;border:1px solid #94ecff;border-radius:13px;
@@ -230,7 +230,7 @@ input::placeholder{color:#9dbbd6}
 </footer><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></div>
 <div id="rules" class="arena" hidden><section class="paper" id="rulesMenu"><button aria-current="page">Поиск игр</button></section><section class="paper"><h2>Поиск игр</h2><form id="searchGames" autocomplete="off"><input id="gameQuery" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" minlength="2" maxlength="100" required placeholder="Поиск по названию" aria-label="Название игры"><button type="button" id="clearGameQuery" hidden aria-label="Очистить поиск">×</button></form><p id="searchStatus" role="status">Введите название игры.</p><div id="gameResults" tabindex="0" role="region" aria-label="Результаты поиска игр"></div><p><small>Источник: <a style="background:none;padding:0" href="https://howlongtobeat.com/" target="_blank" rel="noopener">HowLongToBeat</a></small></p></section></div><div class="blank" hidden></div></main>
 <script>
-if (location.protocol === 'file:') {
+if(false) {
   document.getElementById('lobbyText').textContent='Открой сайт через сервер';
   document.getElementById('players').replaceChildren();
   const panel = document.getElementById('join');
@@ -470,14 +470,7 @@ function renderGamePanel(p){const own=!!p&&p.id===user?.id&&allowed&&profileRead
 function pickSearch(){const q=el('pickQuery').value.trim(),v=++pickVersion;clearTimeout(pickTimer);pickController?.abort();picked=null;el('pickPreview').hidden=true;el('pickClear').hidden=!el('pickQuery').value;el('pickResults').replaceChildren();el('pickStatus').textContent=q.length<2?'Введите минимум два символа.':'Ищем игры…';if(q.length<2)return;pickTimer=setTimeout(async()=>{const c=new AbortController();pickController=c;const timeout=setTimeout(()=>c.abort(),30000);try{let cached=searchCache.get(q.toLowerCase()),games;if(cached&&cached.expires>Date.now())games=cached.games;else{const r=await fetch(cloud.url+'/functions/v1/clever-endpoint',{method:'POST',headers:{'Content-Type':'application/json',apikey:cloud.key},body:JSON.stringify({q}),signal:c.signal});const d=await r.json();if(!r.ok||!Array.isArray(d.games))throw Error(d.error||'Ошибка поиска');games=d.games;if(searchCache.size>=60)searchCache.delete(searchCache.keys().next().value);searchCache.set(q.toLowerCase(),{games,expires:Date.now()+600000});}if(v!==pickVersion)return;el('pickStatus').textContent=games.length?'Найдено: '+games.length:'Игры не найдены.';for(const g of games){const b=node('button','','pickRow');b.type='button';b.append(cover(g),node('span',g.name+' ('+(g.year||'—')+')'),node('strong',gameTime(g)));b.onclick=()=>{picked=g;el('pickResults').replaceChildren();el('pickStatus').textContent='';detail(el('pickDetail'),g);el('pickPreview').hidden=false;};el('pickResults').append(b);}}catch(e){if(v===pickVersion)el('pickStatus').textContent='Ошибка поиска: '+e.message;}finally{clearTimeout(timeout);}},250);}
 el('pickQuery').oninput=pickSearch;el('pickForm').onsubmit=e=>{e.preventDefault();pickSearch();};el('pickClear').onclick=()=>{resetPick();el('pickQuery').focus();};el('cancelGame').onclick=pickSearch;el('confirmGame').onclick=()=>{if(el('chooseGame').hidden||!allowed)return;if(picked&&me&&!me.game)act({action:'game',game:picked.name,details:picked});};for(const [id,action] of [['completeGame','win'],['rerollGame','reroll'],['dropGame','drop']])el(id).onclick=()=>{if(me?.game&&allowed&&confirm('Подтвердить действие: '+el(id).textContent+'?'))act({action,game:me.game});};
 
-const preview=!cloud && !initial;
-if(preview){
-  render([]);
-  el('join').hidden=true;
-  el('notice').textContent='Регистрация через Discord скоро откроется.';
-}
-else if(cloud)setupDiscord().catch(e=>{el('lobbyText').textContent='Не удалось подключиться. Обнови страницу.';el('notice').textContent='Не удалось подключить Discord: '+e.message});
-else if(initial?.players)render(initial.players);else update();
-if(!preview)setInterval(()=>{if(!busy)update()},3000);
-}
-</script></html>
+
+setupDiscord().catch(e=>{el('notice').textContent='Не удалось подключить Discord: '+e.message;showRosterError(e);});
+setInterval(()=>{if(!busy)update()},3000);
+}</script></html>
