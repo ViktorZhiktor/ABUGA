@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Игровой круг</title>
+<title>ABUGA</title>
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -50,8 +50,8 @@ input{max-width:100%;width:180px;background:#edf2f2}
 <div class="gamebox"><small>Текущая игра</small><div id="current">—</div></div>
 <h3>Эффекты</h3><div id="effects"></div>
 <h3>История игр</h3><div id="events"></div></section></div>
-<footer><section hidden id="account"><span id="who"></span> <button id="login">Войти через Discord</button><button hidden id="logout" class="quiet">Выйти</button></section>
-<section id="join"><form id="enter"><input id="nick" aria-label="Твой ник" placeholder="Твой ник" required maxlength="32"><button id="submitJoin">Записаться</button></form></section>
+<footer><section hidden id="account"><img id="avatar" hidden alt="" width="32" height="32" style="border-radius:50%"><span id="who"></span> <button id="login">Войти через Discord</button><button hidden id="logout" class="quiet">Выйти</button></section>
+<section id="join"><form id="enter"><input id="nick" type="hidden"><button id="submitJoin">Записаться</button></form></section>
 <section hidden id="turn"><p id="status"></p><div id="pick"><div class="row"><a href="https://hepega.com/" target="_blank" rel="noopener">↗ Колесо Hepega</a></div><p>После розыгрыша запиши выпавшую игру.</p><form id="record"><input id="game" required maxlength="100" placeholder="Название игры" aria-label="Название выпавшей игры"><button>Записать игру</button></form></div><div hidden id="finish"><button id="win">Прошёл</button> <button class="quiet" id="drop">Дропнул</button></div></section>
 </footer></div>
 <div class="blank" hidden></div><p role="status" id="notice"></p></main>
@@ -77,16 +77,16 @@ tabs.forEach((tab,index)=>{
   };
 });
 let me, selected, busy=false;
-const cloud=/*CLOUD*/null;
+const cloud={url:'https://ylbkcjpcnfztrdfftgbu.supabase.co',key:'sb_publishable_RE-GEyy0g6xJ_IH-4kt7lw_shNJxSSQ'};
 let client, user;
 const initial=/*INITIAL*/null;
 function showError(e){el('notice').textContent=e.message}
 const endpoint=()=>'/api';
 function node(tag,value,cls){const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;return n}
-const score=p=>p.history.filter(h=>h.win).length;
+const score=p=>p.score??p.history.filter(h=>h.win).length;
 async function refresh(){
   if(cloud && !client)return;
-  if(cloud){render(await rpc("league_board",{}));return}
+  if(cloud){const {data,error}=await client.from('players').select('id,username,avatar_url,score,current_game,status,effects');if(error)throw error;render(data.map(p=>({...p,name:p.username,game:p.current_game,mine:p.id===user?.id,history:[]})));return}
   const res=await fetch(endpoint()), list=await res.json();
   if(!res.ok)throw Error(list.error);
   render(list);
@@ -96,9 +96,9 @@ function render(list){
   el('join').hidden=!!me || (cloud && !user);el('turn').hidden=!me;
 
   if(me){
-    const done=me.history.length===3;
-    el('status').textContent=done?'Все три попытки сыграны':('Попытка '+(me.history.length+1)+' из 3 · '+(me.game||'Выбор игры'));
-    el('pick').hidden=done||!!me.game;el('finish').hidden=!me.game;
+    const done=false;
+    el('status').textContent=me.status;
+    el('pick').hidden=!!me.game;el('finish').hidden=!me.game;
   }
   list.sort((a,b)=>score(b)-score(a));
   const current=list.find(p=>p.id===selected) || me || list[0];
@@ -106,18 +106,18 @@ function render(list){
     const row=node('button','', 'player'+(p===current?' selected':''));
     row.setAttribute('aria-pressed',String(p===current));
     const label=node('span','');
-    label.append(node('b',p.name+(p===me?' (ты)':'')),node('small',p.game || (p.history.length===3?'Финиш':'Выбирает игру')));
+    label.append(node('b',p.name+(p===me?' (ты)':'')),node('small',p.game || p.status || 'Выбирает игру'));
     row.append(node('span',list.findIndex(a=>score(a)===score(p))+1,'rank'),label,node('span',score(p)+' очк.','pts'));
     row.onclick=()=>{selected=p.id;render(list);el('players').children[list.indexOf(p)].focus()};
     return row;
   });
   el('players').replaceChildren(...(rows.length?rows:[node('p','Пока никто не записался.')]));
   el('profile').textContent=current?.name || 'Участник не выбран';
-  el('summary').textContent=current ? score(current)+' очк. · Завершено '+current.history.length+' из 3' : '';
-  el('current').textContent=current ? current.game || (current.history.length===3?'Игры завершены':'Выбирает игру') : '—';
-  el('effects').textContent=current?.effects?.join(' · ') || 'Нет активных эффектов';
+  el('summary').textContent=current ? score(current)+' очк. · '+(current.status||'Ожидает') : '';
+  el('current').textContent=current ? current.game || current.status || 'Выбирает игру' : '—';
+  el('effects').textContent=(Array.isArray(current?.effects)?current.effects.map(e=>typeof e==='string'?e:JSON.stringify(e)).join(' · '):'') || 'Нет активных эффектов';
   const events=(current?.history || []).slice().reverse().map(h=>node('p',h.game+' · '+(h.win?'Пройдена (+1)':'Дроп (0)')));
-  el('events').replaceChildren(...(events.length?events:[node('small','Завершённых игр пока нет.')]));
+  el('events').replaceChildren(...(events.length?events:[node('small','История игр пока не подключена.')]));
 
 }
 async function rpc(method,args){
@@ -130,7 +130,12 @@ async function act(payload){
   busy=true;
   if(cloud){
     try{
-      await rpc('league_play',{move:payload});
+      if(!user)throw Error('Войди через Discord');
+      let result;
+      if(payload.action==='join'){const m=user.user_metadata||{};result=await client.from('players').insert({id:user.id,username:(m.full_name||m.name||m.preferred_username||'Игрок Discord').slice(0,32),avatar_url:m.avatar_url||m.picture||null});}
+      else if(payload.action==='game'){result=await client.from('players').update({current_game:payload.game.trim(),status:'Играет'}).eq('id',user.id).is('current_game',null);}
+      else {result=await client.from('players').update({current_game:null,status:payload.action==='win'?'Прошёл':'Дропнул'}).eq('id',user.id).eq('current_game',payload.game);}
+      if(result.error)throw result.error;
       el('game').value='';el('notice').textContent='';
       await refresh();
     }catch(e){el('notice').textContent=e.message}finally{busy=false}
@@ -166,8 +171,8 @@ async function setupDiscord(){
     user=session?.user;
     el('account').hidden=false;
     el('who').textContent=user ? (user.user_metadata.full_name || user.user_metadata.name || 'Игрок Discord') : '';
-    el('login').hidden=!!user;el('logout').hidden=!user;
-    el('join').hidden=!user || !!me;
+    el('login').hidden=!!user; const avatar=el('avatar'); const src=user?.user_metadata?.avatar_url||user?.user_metadata?.picture; avatar.hidden=!src; if(src)avatar.src=src;else avatar.removeAttribute('src');el('logout').hidden=!user;
+    el('join').hidden=true;
     if(user){
       if(!el('nick').value)el('nick').value=el('who').textContent.slice(0,32);
       setTimeout(update,0);
