@@ -41,6 +41,16 @@ input{max-width:100%;width:180px;background:#edf2f2}
 #notice{color:#ffda99;text-align:center}
 @media(max-width:760px){main{margin:6vh auto}nav:before,nav:after{display:none}nav button{font-size:12px;padding:8px 4px}nav{gap:4px}.arena{grid-template-columns:1fr}#players{max-height:210px}#log{padding:20px}.gamebox{padding:22px 0}}
 #rules .paper{padding:24px}#rulesMenu button{width:100%;text-align:left;background:#2c495b;color:white}#searchGames{justify-content:stretch;margin:22px 0 12px}#searchGames input{flex:1;width:auto;min-width:120px;border:1px solid #899394}#gameResults{display:grid;gap:12px}.foundGame{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;padding:10px 0;border-bottom:1px solid #899394}.foundGame img{width:52px;height:65px;object-fit:cover;background:#c4cbd0}.foundGame h3{margin:0 0 6px;border:0;padding:0;font-size:19px}.foundGame a{background:none;padding:0;color:#31546a;font-size:13px}.duration{align-self:start;border:1px solid #52636b;padding:8px;font-weight:bold;text-align:center}.duration small{display:block;font-weight:normal;font-size:11px}@media(max-width:550px){.foundGame{grid-template-columns:65px 1fr}.foundGame img{width:65px;height:90px}.duration{grid-column:2;justify-self:start}}
+
+/* Keep the rules panel stable; scroll only the search results. */
+#rules{height:clamp(480px,65vh,680px);min-height:0;grid-template-rows:minmax(0,1fr)}
+#rules .paper{min-height:0;min-width:0}
+#rulesMenu{overflow:auto}
+#rules .paper:last-child{display:flex;flex-direction:column;overflow:hidden}
+#rules h2,#searchGames,#searchStatus,#rules .paper:last-child>p:last-child{flex-shrink:0}
+#gameResults{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;align-content:start;scrollbar-gutter:stable;padding-right:10px;scrollbar-width:thin;scrollbar-color:#526b79 #d7d9d4;overscroll-behavior-y:contain}
+#gameResults:focus-visible{outline:2px solid #526b79;outline-offset:-2px}
+@media(max-width:760px){#rules{height:clamp(480px,75vh,680px);grid-template-rows:auto minmax(0,1fr)}#rules .paper{padding:16px}#searchGames{margin:12px 0 6px}}
 </style>
 <main>
 <nav aria-label="Разделы"><button aria-pressed="true">Участники</button><button>Правила</button><button>Эффекты</button><button>Статистика</button></nav>
@@ -55,7 +65,7 @@ input{max-width:100%;width:180px;background:#edf2f2}
 <section id="join"><form id="enter"><input id="nick" type="hidden"><button id="submitJoin">Записаться</button></form></section>
 <section hidden id="turn"><p id="status"></p><div id="pick"><div class="row"><a href="https://hepega.com/" target="_blank" rel="noopener">↗ Колесо Hepega</a></div><p>После розыгрыша запиши выпавшую игру.</p><form id="record"><input id="game" required maxlength="100" placeholder="Название игры" aria-label="Название выпавшей игры"><button>Записать игру</button></form></div><div hidden id="finish"><button id="win">Прошёл</button> <button class="quiet" id="drop">Дропнул</button></div></section>
 </footer></div>
-<div id="rules" class="arena" hidden><section class="paper" id="rulesMenu"><button aria-current="page">Поиск игр</button></section><section class="paper"><h2>Поиск игр</h2><form id="searchGames"><input id="gameQuery" type="search" minlength="2" maxlength="100" required placeholder="Поиск по названию" aria-label="Название игры"><button type="button" id="clearGameQuery" aria-label="Очистить поиск">×</button></form><p id="searchStatus" role="status">Введите название игры.</p><div id="gameResults"></div><p><small>Источник: <a style="background:none;padding:0" href="https://howlongtobeat.com/" target="_blank" rel="noopener">HowLongToBeat</a></small></p></section></div><div class="blank" hidden></div><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></main>
+<div id="rules" class="arena" hidden><section class="paper" id="rulesMenu"><button aria-current="page">Поиск игр</button></section><section class="paper"><h2>Поиск игр</h2><form id="searchGames"><input id="gameQuery" type="search" minlength="2" maxlength="100" required placeholder="Поиск по названию" aria-label="Название игры"><button type="button" id="clearGameQuery" aria-label="Очистить поиск">×</button></form><p id="searchStatus" role="status">Введите название игры.</p><div id="gameResults" tabindex="0" role="region" aria-label="Результаты поиска игр"></div><p><small>Источник: <a style="background:none;padding:0" href="https://howlongtobeat.com/" target="_blank" rel="noopener">HowLongToBeat</a></small></p></section></div><div class="blank" hidden></div><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></main>
 <script>
 if (location.protocol === 'file:') {
   const panel = document.getElementById('join');
@@ -85,7 +95,7 @@ const queryInput=el('gameQuery');
 function scheduleSearch(immediate=false){
  clearTimeout(searchTimer);searchController?.abort();
  const version=++searchVersion,q=queryInput.value.trim();
- el('gameResults').replaceChildren();
+ el('gameResults').replaceChildren();el('gameResults').scrollTop=0;
  if(q.length<2){el('searchStatus').textContent='Введите минимум 2 символа.';return;}
  el('searchStatus').textContent='Ищем игры…';
  searchTimer=setTimeout(()=>runSearch(q,version),immediate?0:450);
@@ -96,7 +106,7 @@ el('searchGames').onsubmit=e=>{e.preventDefault();scheduleSearch(true);};
 async function runSearch(q,version){
  const controller=new AbortController();searchController=controller;
  const timeout=setTimeout(()=>controller.abort(),30000);
- el('searchStatus').textContent='Ищем игры…';el('gameResults').replaceChildren();
+ el('searchStatus').textContent='Ищем игры…';el('gameResults').replaceChildren();el('gameResults').scrollTop=0;
  try{
  const res=await fetch(cloud.url+'/functions/v1/clever-endpoint',{method:'POST',headers:{'Content-Type':'application/json',apikey:cloud.key},body:JSON.stringify({q}),signal:controller.signal});
  const data=await res.json();if(version!==searchVersion)return;if(!res.ok)throw Error(data.error||data.message||'Ошибка поиска');
