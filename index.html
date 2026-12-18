@@ -40,7 +40,7 @@ input{max-width:100%;width:180px;background:#edf2f2}
 .quiet{background:#465c69;color:white}
 #notice{color:#ffda99;text-align:center}
 @media(max-width:760px){main{margin:6vh auto}nav:before,nav:after{display:none}nav button{font-size:12px;padding:8px 4px}nav{gap:4px}.arena{grid-template-columns:1fr}#players{max-height:210px}#log{padding:20px}.gamebox{padding:22px 0}}
-#rules .paper{padding:24px}#rulesMenu button{width:100%;text-align:left;background:#2c495b;color:white}#searchGames{justify-content:stretch;margin:22px 0 12px}#searchGames input{flex:1;width:auto;min-width:120px;border:1px solid #899394}#gameResults{display:grid;gap:12px}.foundGame{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:14px;padding:12px 0;border-bottom:1px solid #899394}.foundGame img{width:90px;height:120px;object-fit:cover;background:#c4cbd0}.foundGame h3{margin:0 0 6px;border:0;padding:0;font-size:19px}.foundGame a{background:none;padding:0;color:#31546a;font-size:13px}.duration{align-self:start;border:1px solid #52636b;padding:8px;font-weight:bold;text-align:center}.duration small{display:block;font-weight:normal;font-size:11px}@media(max-width:550px){.foundGame{grid-template-columns:65px 1fr}.foundGame img{width:65px;height:90px}.duration{grid-column:2;justify-self:start}}
+#rules .paper{padding:24px}#rulesMenu button{width:100%;text-align:left;background:#2c495b;color:white}#searchGames{justify-content:stretch;margin:22px 0 12px}#searchGames input{flex:1;width:auto;min-width:120px;border:1px solid #899394}#gameResults{display:grid;gap:12px}.foundGame{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;padding:10px 0;border-bottom:1px solid #899394}.foundGame img{width:52px;height:65px;object-fit:cover;background:#c4cbd0}.foundGame h3{margin:0 0 6px;border:0;padding:0;font-size:19px}.foundGame a{background:none;padding:0;color:#31546a;font-size:13px}.duration{align-self:start;border:1px solid #52636b;padding:8px;font-weight:bold;text-align:center}.duration small{display:block;font-weight:normal;font-size:11px}@media(max-width:550px){.foundGame{grid-template-columns:65px 1fr}.foundGame img{width:65px;height:90px}.duration{grid-column:2;justify-self:start}}
 </style>
 <main>
 <nav aria-label="Разделы"><button aria-pressed="true">Участники</button><button>Правила</button><button>Эффекты</button><button>Статистика</button></nav>
@@ -55,7 +55,7 @@ input{max-width:100%;width:180px;background:#edf2f2}
 <section id="join"><form id="enter"><input id="nick" type="hidden"><button id="submitJoin">Записаться</button></form></section>
 <section hidden id="turn"><p id="status"></p><div id="pick"><div class="row"><a href="https://hepega.com/" target="_blank" rel="noopener">↗ Колесо Hepega</a></div><p>После розыгрыша запиши выпавшую игру.</p><form id="record"><input id="game" required maxlength="100" placeholder="Название игры" aria-label="Название выпавшей игры"><button>Записать игру</button></form></div><div hidden id="finish"><button id="win">Прошёл</button> <button class="quiet" id="drop">Дропнул</button></div></section>
 </footer></div>
-<div id="rules" class="arena" hidden><section class="paper" id="rulesMenu"><button aria-current="page">Поиск игр</button></section><section class="paper"><h2>Поиск игр</h2><form id="searchGames"><input id="gameQuery" type="search" minlength="2" maxlength="100" required placeholder="Поиск по названию" aria-label="Название игры"><button>Найти</button></form><p id="searchStatus" role="status">Введите название игры.</p><div id="gameResults"></div><p><small>Источник: <a style="background:none;padding:0" href="https://howlongtobeat.com/" target="_blank" rel="noopener">HowLongToBeat</a></small></p></section></div><div class="blank" hidden></div><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></main>
+<div id="rules" class="arena" hidden><section class="paper" id="rulesMenu"><button aria-current="page">Поиск игр</button></section><section class="paper"><h2>Поиск игр</h2><form id="searchGames"><input id="gameQuery" type="search" minlength="2" maxlength="100" required placeholder="Поиск по названию" aria-label="Название игры"><button type="button" id="clearGameQuery" aria-label="Очистить поиск">×</button></form><p id="searchStatus" role="status">Введите название игры.</p><div id="gameResults"></div><p><small>Источник: <a style="background:none;padding:0" href="https://howlongtobeat.com/" target="_blank" rel="noopener">HowLongToBeat</a></small></p></section></div><div class="blank" hidden></div><p id="invitation" hidden>Вы не приглашены к участию в ивенте.</p><p role="status" id="notice"></p></main>
 <script>
 if (location.protocol === 'file:') {
   const panel = document.getElementById('join');
@@ -80,14 +80,26 @@ tabs.forEach((tab,index)=>{
 });
 let me, selected, busy=false;
 const cloud={url:'https://ylbkcjpcnfztrdfftgbu.supabase.co',key:'sb_publishable_RE-GEyy0g6xJ_IH-4kt7lw_shNJxSSQ'};
-let searchBusy=false;
-el('searchGames').onsubmit=async e=>{
- e.preventDefault();if(searchBusy)return;searchBusy=true;
- const button=e.currentTarget.querySelector('button');button.disabled=true;
+let searchTimer, searchVersion=0, searchController;
+const queryInput=el('gameQuery');
+function scheduleSearch(immediate=false){
+ clearTimeout(searchTimer);searchController?.abort();
+ const version=++searchVersion,q=queryInput.value.trim();
+ el('gameResults').replaceChildren();
+ if(q.length<2){el('searchStatus').textContent='Введите минимум 2 символа.';return;}
+ el('searchStatus').textContent='Ищем игры…';
+ searchTimer=setTimeout(()=>runSearch(q,version),immediate?0:450);
+}
+queryInput.addEventListener('input',()=>scheduleSearch());
+el('clearGameQuery').onclick=()=>{queryInput.value='';scheduleSearch();queryInput.focus();};
+el('searchGames').onsubmit=e=>{e.preventDefault();scheduleSearch(true);};
+async function runSearch(q,version){
+ const controller=new AbortController();searchController=controller;
+ const timeout=setTimeout(()=>controller.abort(),30000);
  el('searchStatus').textContent='Ищем игры…';el('gameResults').replaceChildren();
  try{
- const res=await fetch(cloud.url+'/functions/v1/hltb',{method:'POST',headers:{'Content-Type':'application/json',apikey:cloud.key},body:JSON.stringify({q:el('gameQuery').value.trim()}),signal:AbortSignal.timeout(30000)});
- const data=await res.json();if(!res.ok)throw Error(data.error||data.message||'Ошибка поиска');
+ const res=await fetch(cloud.url+'/functions/v1/hltb',{method:'POST',headers:{'Content-Type':'application/json',apikey:cloud.key},body:JSON.stringify({q}),signal:controller.signal});
+ const data=await res.json();if(version!==searchVersion)return;if(!res.ok)throw Error(data.error||data.message||'Ошибка поиска');
  if(!Array.isArray(data.games))throw Error('Некорректный ответ сервера');
  el('searchStatus').textContent=data.games.length?'Найдено: '+data.games.length:'Игры не найдены.';
  for(const g of data.games){
@@ -98,8 +110,8 @@ el('searchGames').onsubmit=async e=>{
  const minutes=typeof g.hours==='number'&&g.hours>0?Math.round(g.hours*60):null;
  const time=node('div',minutes===null?'Нет данных':Math.floor(minutes/60)+'ч '+minutes%60+'м','duration');time.append(node('small','Основной сюжет'));card.append(img,info,time);el('gameResults').append(card);
  }
- }catch(e){el('searchStatus').textContent='Не удалось выполнить поиск: '+e.message;}finally{searchBusy=false;button.disabled=false;}
-};
+ }catch(e){if(version===searchVersion)el('searchStatus').textContent='Не удалось выполнить поиск: '+(e.name==='AbortError'?'сервер не ответил вовремя':e.message);}finally{clearTimeout(timeout);}
+}
 let client, user, discordName, profileReady=false, profileVersion=0, allowed=false;
 function displayName(u){return u?.user_metadata?.global_name || u?.identities?.find(i=>i.provider==='discord')?.identity_data?.global_name || null;}
 async function syncDiscordProfile(session,version){
